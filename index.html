@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数字乡脉 - 乡村文化生态数字化平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap');
+        
+        :root { 
+            --primary: #06b6d4; 
+            --primary-dark: #0891b2;
+            --success: #10b981; 
+            --warning: #f59e0b; 
+            --danger: #ef4444;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: 'Inter', 'Noto Sans SC', sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #1e293b; 
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3), transparent),
+                        radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.3), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .sidebar { 
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); 
+            width: 280px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+        }
+        .sidebar.collapsed { width: 80px; }
+        .sidebar.collapsed .nav-text { opacity: 0; width: 0; }
+        .nav-text { 
+            transition: all 0.3s ease; 
+            white-space: nowrap; 
+            overflow: hidden;
+        }
+
+        section { 
+            display: none; 
+            animation: fadeInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        section.active { display: block; }
+        
+        @keyframes fadeInUp { 
+            from { opacity: 0; transform: translateY(30px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        .glass-card { 
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .nav-item {
+            position: relative;
+            overflow: hidden;
+        }
+        .nav-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 4px;
+            background: var(--primary);
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+        }
+        .nav-item:hover::before,
+        .nav-item.active::before {
+            transform: translateX(0);
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(6, 182, 212, 0.3); }
+            50% { box-shadow: 0 0 30px rgba(6, 182, 212, 0.5); }
+        }
+        .stat-card {
+            animation: pulse-glow 3s ease-in-out infinite;
+        }
+
+        @keyframes progressLoad {
+            from { width: 0; }
+        }
+        .progress-bar {
+            animation: progressLoad 1s ease-out;
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.1); }
+        ::-webkit-scrollbar-thumb { 
+            background: linear-gradient(180deg, var(--primary), var(--primary-dark));
+            border-radius: 10px; 
+        }
+
+        @media (max-width: 768px) {
+            .sidebar { 
+                position: fixed;
+                left: -280px;
+                z-index: 100;
+                height: 100vh;
+            }
+            .sidebar.mobile-open { left: 0; }
+            .mobile-overlay {
+                display: none;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.5);
+                z-index: 99;
+            }
+            .mobile-overlay.active { display: block; }
+        }
+
+        /* 地图样式优化 */
+        .map-container {
+            position: relative;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bfdbfe 100%);
+            border-radius: 16px;
+            overflow: hidden;
+            min-height: 400px;
+        }
+        
+        #mapCanvas {
+            width: 100%;
+            height: 400px;
+            border-radius: 12px;
+        }
+        
+        .map-point {
+            position: absolute;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            animation: pulse-point 2s ease-in-out infinite;
+            transform-origin: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            border: 3px solid white;
+            z-index: 2;
+        }
+        
+        .map-point:hover {
+            transform: scale(1.3);
+            z-index: 10;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+        
+        @keyframes pulse-point {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            50% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
+        }
+        
+        .map-label {
+            position: absolute;
+            background: white;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 1;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        
+        .map-point:hover .map-label {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .map-tooltip {
+            position: absolute;
+            background: white;
+            padding: 12px 16px;
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            z-index: 100;
+            min-width: 200px;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+        
+        .map-tooltip.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .map-legend {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 12px;
+            z-index: 5;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 8px;
+            border: 2px solid white;
+        }
+        
+        .village-name {
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 4px;
+            color: #1e293b;
+        }
+        
+        .village-score {
+            font-size: 12px;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+        }
+        
+        .score-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-left: 6px;
+            color: white;
+        }
+        
+        .health-excellent { background: linear-gradient(135deg, #10b981, #059669); }
+        .health-good { background: linear-gradient(135deg, #06b6d4, #0891b2); }
+        .health-average { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .health-poor { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        
+        /* 文化遗产页面样式 */
+        .culture-card {
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+        
+        .culture-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+        }
+        
+        .culture-img {
+            height: 200px;
+            object-fit: cover;
+            transition: transform 0.6s ease;
+        }
+        
+        .culture-card:hover .culture-img {
+            transform: scale(1.05);
+        }
+        
+        .detail-view {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: white;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        
+        .detail-img {
+            height: 200px;
+            object-fit: cover;
+        }
+        
+        /* 生态环境页面样式 */
+        .ecology-chart-container {
+            height: 320px;
+        }
+        
+        .sensor-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7));
+            backdrop-filter: blur(10px);
+        }
+        
+        /* 事务调度页面样式 */
+        .task-item {
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+        
+        .task-item:hover {
+            background: rgba(6, 182, 212, 0.05);
+            border-left-color: #06b6d4;
+        }
+        
+        .task-priority-high {
+            border-left-color: #ef4444;
+        }
+        
+        .task-priority-medium {
+            border-left-color: #f59e0b;
+        }
+        
+        .task-priority-low {
+            border-left-color: #10b981;
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <div class="mobile-overlay" id="mobileOverlay" onclick="closeMobileSidebar()"></div>
+
+    <aside id="sidebar" class="sidebar flex flex-col shrink-0 shadow-2xl relative z-50">
+        <div class="h-20 flex items-center px-6 border-b border-slate-800/50">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
+                <i class="fas fa-microchip text-white text-xl"></i>
+            </div>
+            <span class="nav-text ml-4 font-bold text-xl tracking-wider text-white">数字乡脉</span>
+        </div>
+        
+        <nav class="flex-1 mt-8 px-4 space-y-3 overflow-y-auto">
+            <a href="javascript:void(0)" onclick="switchNav('dashboard', this)" class="nav-item active flex items-center p-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg">
+                <i class="fas fa-chart-pie text-xl w-6"></i>
+                <span class="nav-text ml-4 font-semibold">综合指挥中心</span>
+            </a>
+            <a href="javascript:void(0)" onclick="switchNav('culture', this)" class="nav-item flex items-center p-4 rounded-xl hover:bg-slate-800/50 text-slate-300 transition-all">
+                <i class="fas fa-monument text-xl w-6"></i>
+                <span class="nav-text ml-4 font-semibold">文化遗产数字保护</span>
+            </a>
+            <a href="javascript:void(0)" onclick="switchNav('ecology', this)" class="nav-item flex items-center p-4 rounded-xl hover:bg-slate-800/50 text-slate-300 transition-all">
+                <i class="fas fa-leaf text-xl w-6"></i>
+                <span class="nav-text ml-4 font-semibold">生态环境智慧管理</span>
+            </a>
+            <a href="javascript:void(0)" onclick="switchNav('dispatch', this)" class="nav-item flex items-center p-4 rounded-xl hover:bg-slate-800/50 text-slate-300 transition-all">
+                <i class="fas fa-project-diagram text-xl w-6"></i>
+                <span class="nav-text ml-4 font-semibold">事务智能调度中心</span>
+            </a>
+        </nav>
+        
+        <div class="p-6 border-t border-slate-800/50">
+            <div class="flex items-center space-x-3">
+                <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
+                <span class="nav-text text-xs text-slate-400">云端同步正常</span>
+            </div>
+        </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden relative">
+        
+        <header class="h-20 bg-white/90 backdrop-blur-xl border-b border-white/20 px-6 md:px-8 flex items-center justify-between sticky top-0 z-40 shadow-sm">
+            <div class="flex items-center space-x-4">
+                <button onclick="toggleSidebar()" class="text-slate-600 hover:text-cyan-600 transition-colors">
+                    <i class="fas fa-bars text-2xl"></i>
+                </button>
+                <div>
+                    <h2 id="header-title" class="text-xl md:text-2xl font-bold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">综合指挥中心</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">实时数据监控与智能分析</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <div class="hidden md:flex items-center space-x-3 px-4 py-2 bg-gradient-to-r from-cyan-50 to-blue-50 rounded-xl">
+                    <i class="fas fa-map-marker-alt text-cyan-600"></i>
+                    <div class="flex flex-col">
+                        <span class="text-xs text-slate-500">试点区域</span>
+                        <span class="text-sm font-semibold text-slate-700">河北·邯郸·涉县·王金庄</span>
+                    </div>
+                </div>
+                <div class="relative group">
+                    <div class="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center cursor-pointer hover:shadow-lg transition-all">
+                        <i class="fas fa-user text-white"></i>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10">
+
+            <!-- 综合指挥中心 -->
+            <section id="dashboard" class="active space-y-8">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+                    <div class="glass-card stat-card p-6 border-b-4 border-cyan-500 group">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">古建修复率</p>
+                                <div class="flex items-baseline">
+                                    <span class="text-4xl font-black text-slate-800">72.4</span>
+                                    <span class="text-xl font-bold text-slate-600 ml-1">%</span>
+                                </div>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-tools text-white text-lg"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-center text-xs text-green-600 font-bold">
+                            <i class="fas fa-arrow-up mr-1"></i>
+                            <span>较上月提升 3.2%</span>
+                        </div>
+                    </div>
+
+                    <div class="glass-card stat-card p-6 border-b-4 border-emerald-500 group">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">环境健康指数</p>
+                                <div class="flex items-baseline">
+                                    <span class="text-4xl font-black text-slate-800">91.8</span>
+                                </div>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-shield-virus text-white text-lg"></i>
+                            </div>
+                        </div>
+                        <div class="text-xs text-slate-500">
+                            <i class="fas fa-clock mr-1"></i>
+                            <span>10分钟前更新</span>
+                        </div>
+                    </div>
+
+                    <div class="glass-card stat-card p-6 border-b-4 border-amber-500 group">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">非遗项目活跃度</p>
+                                <div class="flex items-baseline">
+                                    <span class="text-4xl font-black text-slate-800">42</span>
+                                    <span class="text-lg font-normal text-slate-600 ml-1">项</span>
+                                </div>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-heart text-white text-lg"></i>
+                            </div>
+                        </div>
+                        <div class="text-xs text-amber-600 font-bold">
+                            数字化覆盖率 88%
+                        </div>
+                    </div>
+
+                    <div class="glass-card stat-card p-6 border-b-4 border-indigo-500 group">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">事件办结率</p>
+                                <div class="flex items-baseline">
+                                    <span class="text-4xl font-black text-slate-800">98.5</span>
+                                    <span class="text-xl font-bold text-slate-600 ml-1">%</span>
+                                </div>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-400 to-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i class="fas fa-check-double text-white text-lg"></i>
+                            </div>
+                        </div>
+                        <div class="text-xs text-indigo-600 font-bold">
+                            平均耗时 4.2 小时
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 md:gap-8">
+                    <!-- 地图部分优化 -->
+                    <div class="xl:col-span-2 glass-card p-6 overflow-hidden">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+                            <h3 class="font-bold text-slate-800 text-lg">试点村数字化健康地图</h3>
+                            <div class="flex items-center space-x-2">
+                                <button onclick="toggleHeatmap()" class="text-sm px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-full font-semibold hover:shadow-lg transition-all">
+                                    <i class="fas fa-fire mr-1"></i>切换热力图模式
+                                </button>
+                                <button onclick="resetMapView()" class="text-sm px-4 py-2 bg-white/70 text-slate-600 rounded-full font-semibold hover:bg-white transition-all">
+                                    <i class="fas fa-sync-alt mr-1"></i>重置视图
+                                </button>
+                            </div>
+                        </div>
+                        <div id="gis-map" class="map-container relative">
+                            <!-- SVG地图背景 -->
+                            <svg id="mapCanvas" viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg">
+                                <!-- 河流 -->
+                                <path d="M100,150 Q300,100 500,150 Q600,180 700,170" stroke="#38bdf8" stroke-width="3" fill="none" stroke-dasharray="5,5" opacity="0.7"/>
+                                <path d="M150,250 Q350,200 550,250 Q650,280 750,270" stroke="#0ea5e9" stroke-width="2" fill="none" opacity="0.5"/>
+                                
+                                <!-- 山脉 -->
+                                <polygon points="50,100 150,50 250,80 350,40 450,70 550,30 650,60 750,30 750,150 650,120 550,140 450,110 350,140 250,110 150,130 50,150" 
+                                        fill="#94a3b8" opacity="0.3"/>
+                                
+                                <!-- 主要道路 -->
+                                <path d="M50,200 L750,200" stroke="#cbd5e1" stroke-width="4" fill="none"/>
+                                <path d="M200,100 L200,300" stroke="#cbd5e1" stroke-width="4" fill="none"/>
+                                <path d="M400,50 L400,350" stroke="#cbd5e1" stroke-width="4" fill="none"/>
+                                <path d="M600,100 L600,300" stroke="#cbd5e1" stroke-width="4" fill="none"/>
+                                
+                                <!-- 绿色区域（农田/林地） -->
+                                <circle cx="200" cy="250" r="40" fill="#86efac" opacity="0.4"/>
+                                <circle cx="500" cy="180" r="60" fill="#86efac" opacity="0.4"/>
+                                <circle cx="300" cy="300" r="50" fill="#86efac" opacity="0.4"/>
+                            </svg>
+                            
+                            <!-- 地图点位将通过JS动态生成 -->
+                            <div id="mapPoints"></div>
+                            
+                            <!-- 地图图例 -->
+                            <div class="map-legend">
+                                <div class="text-sm font-bold mb-2 text-slate-800">图例说明</div>
+                                <div class="legend-item">
+                                    <div class="legend-color health-excellent"></div>
+                                    <span class="text-xs">优秀 (90+)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-color health-good"></div>
+                                    <span class="text-xs">良好 (80-89)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-color health-average"></div>
+                                    <span class="text-xs">中等 (70-79)</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-color health-poor"></div>
+                                    <span class="text-xs">待提升 (<70)</span>
+                                </div>
+                            </div>
+                            
+                            <!-- 地图工具提示 -->
+                            <div id="mapTooltip" class="map-tooltip">
+                                <div id="tooltipTitle" class="village-name"></div>
+                                <div id="tooltipScore" class="village-score"></div>
+                                <div id="tooltipDetails" class="text-xs text-slate-600 mt-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="glass-card p-6">
+                        <h3 class="font-bold text-slate-800 mb-6 text-base border-l-4 border-cyan-500 pl-3">全省数字化演化趋势</h3>
+                        <div id="trend-chart" class="w-full h-[350px]"></div>
+                    </div>
+                </div>
+                
+                <!-- 新增：地图数据说明 -->
+                <div class="glass-card p-6 mt-6">
+                    <div class="flex items-center text-sm text-slate-600">
+                        <i class="fas fa-info-circle text-cyan-500 mr-2"></i>
+                        <span>地图数据基于各村数字化基础设施覆盖率、文化遗产保护程度、环境监测完备率等指标综合计算，实时更新。</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 文化遗产数字保护 -->
+            <section id="culture" class="space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="glass-card p-6">
+                            <div class="flex flex-col sm:flex-row justify-between gap-4 mb-6">
+                                <div class="flex flex-wrap gap-2">
+                                    <button class="px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-full text-sm font-bold shadow-md hover:shadow-lg transition-all" onclick="filterCulture('all')">全部项目</button>
+                                    <button class="px-4 py-2 bg-white/70 text-slate-600 rounded-full text-sm font-semibold hover:bg-white transition-all" onclick="filterCulture('building')">古建筑</button>
+                                    <button class="px-4 py-2 bg-white/70 text-slate-600 rounded-full text-sm font-semibold hover:bg-white transition-all" onclick="filterCulture('skill')">非遗技艺</button>
+                                    <button class="px-4 py-2 bg-white/70 text-slate-600 rounded-full text-sm font-semibold hover:bg-white transition-all" onclick="filterCulture('relic')">文物</button>
+                                </div>
+                                <div class="relative">
+                                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="text" id="cultureSearch" placeholder="搜索文化遗产项目..." class="pl-10 pr-4 py-2 text-sm border-2 border-white/50 bg-white/70 rounded-xl focus:ring-2 focus:ring-cyan-500 focus:border-transparent outline-none transition-all w-full sm:w-64" onkeyup="searchCulture()">
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="cultureGrid">
+                                <!-- 文化遗产项目卡片将通过JS动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="culture-detail" class="detail-view p-6 lg:sticky lg:top-24 h-fit">
+                        <div id="detail-empty" class="text-center py-16 opacity-60">
+                            <i class="fas fa-fingerprint text-6xl mb-6 text-cyan-500"></i>
+                            <p class="text-sm leading-relaxed">点击左侧项目卡片<br>调取数字孪生档案</p>
+                        </div>
+                        
+                        <div id="detail-content" class="hidden">
+                            <div class="flex justify-between items-start mb-6">
+                                <div>
+                                    <h4 id="detail-title" class="text-xl font-bold text-white mb-2"></h4>
+                                    <div class="flex items-center text-sm text-slate-300">
+                                        <i class="fas fa-map-marker-alt mr-2 text-cyan-400"></i>
+                                        <span id="detail-location"></span>
+                                    </div>
+                                </div>
+                                <button onclick="closeDetail()" class="text-slate-400 hover:text-white transition-colors">
+                                    <i class="fas fa-times text-xl"></i>
+                                </button>
+                            </div>
+                            
+                            <div id="detail-img" class="h-48 rounded-xl mb-6 overflow-hidden">
+                                <img id="detail-img-src" class="w-full h-full object-cover" src="" alt="">
+                            </div>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <h5 class="text-sm font-semibold text-cyan-400 mb-2">保护状态</h5>
+                                    <div id="detail-status" class="flex items-center"></div>
+                                </div>
+                                
+                                <div>
+                                    <h5 class="text-sm font-semibold text-cyan-400 mb-2">数字化进度</h5>
+                                    <div class="mb-2">
+                                        <div class="flex justify-between text-xs text-slate-300 mb-2">
+                                            <span>三维建模</span>
+                                            <span id="detail-model-progress" class="font-bold"></span>
+                                        </div>
+                                        <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                                            <div id="detail-model-bar" class="progress-bar h-2 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <h5 class="text-sm font-semibold text-cyan-400 mb-2">详细描述</h5>
+                                    <p id="detail-description" class="text-sm text-slate-300 leading-relaxed"></p>
+                                </div>
+                                
+                                <div class="pt-4 border-t border-slate-700">
+                                    <div class="flex space-x-2">
+                                        <button onclick="view3DModel()" class="flex-1 bg-gradient-to-r from-cyan-500 to-blue-500 text-white py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition-all">
+                                            <i class="fas fa-cube mr-2"></i>3D查看
+                                        </button>
+                                        <button onclick="viewHistory()" class="flex-1 bg-slate-700 text-white py-2 rounded-lg text-sm font-semibold hover:bg-slate-600 transition-all">
+                                            <i class="fas fa-history mr-2"></i>历史溯源
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 生态环境智慧管理 -->
+            <section id="ecology" class="space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                    <div class="lg:col-span-1 space-y-6">
+                        <div class="glass-card p-6">
+                            <h4 class="text-xs font-black uppercase text-slate-500 mb-6 flex items-center">
+                                <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse mr-2"></div>
+                                实时环境监测
+                            </h4>
+                            <div class="space-y-6">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2">
+                                        <span class="text-slate-700">COD (水质)</span>
+                                        <span id="val-cod" class="font-mono font-bold text-cyan-600">12.5 mg/L</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                        <div class="bg-gradient-to-r from-cyan-400 to-cyan-600 h-2 rounded-full animate-pulse" style="width: 33%"></div>
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-1">I类水质标准</div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2">
+                                        <span class="text-slate-700">氨氮含量</span>
+                                        <span id="val-nh3" class="font-mono font-bold text-emerald-600">2.1 mg/L</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                        <div class="bg-gradient-to-r from-emerald-400 to-emerald-600 h-2 rounded-full animate-pulse" style="width: 25%"></div>
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-1">II类水质标准</div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2">
+                                        <span class="text-slate-700">PM2.5 指数</span>
+                                        <span id="val-pm" class="font-mono font-bold text-amber-600">35 μg/m³</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                        <div class="bg-gradient-to-r from-amber-400 to-amber-600 h-2 rounded-full animate-pulse" style="width: 20%"></div>
+                                    </div>
+                                    <div class="text-xs text-slate-500 mt-1">空气质量优</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="sensor-card glass-card p-6">
+                            <h4 class="text-sm font-bold mb-4 flex items-center">
+                                <i class="fas fa-satellite-dish text-cyan-600 mr-2"></i>
+                                监测设备状态
+                            </h4>
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-slate-700">水质监测站</span>
+                                    <span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">在线</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-slate-700">气象站</span>
+                                    <span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">在线</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-slate-700">土壤监测点</span>
+                                    <span class="text-xs px-2 py-1 bg-amber-100 text-amber-800 rounded-full">维护中</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-slate-700">视频监控</span>
+                                    <span class="text-xs px-2 py-1 bg-green-100 text-green-800 rounded-full">在线</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="glass-card p-6 bg-gradient-to-br from-emerald-500 to-green-600 text-white shadow-lg">
+                            <h4 class="text-sm font-bold mb-4 flex items-center">
+                                <i class="fas fa-trophy mr-2"></i>
+                                垃圾治理红黑榜
+                            </h4>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between items-center border-b border-white/20 pb-3">
+                                    <span>王金庄试点村</span>
+                                    <span class="font-bold text-yellow-300 flex items-center">
+                                        <i class="fas fa-crown mr-1"></i> 示范区
+                                    </span>
+                                </div>
+                                <div class="flex justify-between items-center pb-3">
+                                    <span>李家沟村</span>
+                                    <span class="font-bold text-emerald-300">良好</span>
+                                </div>
+                                <div class="flex justify-between items-center pb-3">
+                                    <span>赵家堡村</span>
+                                    <span class="font-bold text-amber-300">中等</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>徐水区某村</span>
+                                    <span class="font-bold text-red-300">待改进</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-3 space-y-6">
+                        <div class="glass-card p-6">
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+                                <h4 class="font-bold text-slate-800 text-lg">生态监测趋势预测 (AI 介入)</h4>
+                                <div class="flex items-center space-x-2">
+                                    <div class="flex items-center text-xs text-slate-500">
+                                        <i class="fas fa-robot mr-2 text-cyan-500"></i>
+                                        <span>智能预测模型运行中</span>
+                                    </div>
+                                    <button onclick="refreshEcologyChart()" class="text-xs px-3 py-1 bg-slate-100 text-slate-600 rounded-full hover:bg-slate-200 transition-colors">
+                                        <i class="fas fa-sync-alt mr-1"></i>刷新数据
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="ecology-chart" class="ecology-chart-container"></div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="glass-card p-6">
+                                <h4 class="font-bold text-slate-800 mb-4 text-base">空气质量指数(AQI)分布</h4>
+                                <div id="aqi-chart" class="h-48"></div>
+                            </div>
+                            
+                            <div class="glass-card p-6">
+                                <h4 class="font-bold text-slate-800 mb-4 text-base">水质监测点实时数据</h4>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-slate-600">王金庄水库</span>
+                                        <span class="text-sm font-bold text-emerald-600">I类水质</span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-slate-600">李家沟河流</span>
+                                        <span class="text-sm font-bold text-cyan-600">II类水质</span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-slate-600">赵家堡水源地</span>
+                                        <span class="text-sm font-bold text-amber-600">III类水质</span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-sm text-slate-600">试点村地下水</span>
+                                        <span class="text-sm font-bold text-emerald-600">I类水质</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 事务智能调度中心 -->
+            <section id="dispatch" class="space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                    <div class="lg:col-span-1 space-y-6">
+                        <div class="glass-card p-6">
+                            <h4 class="font-bold text-slate-800 mb-4 text-base">任务分类统计</h4>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <span class="text-slate-600">待处理</span>
+                                        <span class="font-bold text-amber-600">12件</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                        <div class="progress-bar bg-amber-400 h-2 rounded-full" style="width: 30%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <span class="text-slate-600">处理中</span>
+                                        <span class="font-bold text-cyan-600">8件</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                        <div class="progress-bar bg-cyan-400 h-2 rounded-full" style="width: 20%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-sm mb-1">
+                                        <span class="text-slate-600">已完成</span>
+                                        <span class="font-bold text-emerald-600">20件</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                        <div class="progress-bar bg-emerald-400 h-2 rounded-full" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="glass-card p-6 bg-gradient-to-br from-cyan-500 to-blue-600 text-white">
+                            <h4 class="text-sm font-bold mb-4 flex items-center">
+                                <i class="fas fa-bolt mr-2"></i>
+                                智能调度概览
+                            </h4>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between items-center">
+                                    <span>AI调度成功率</span>
+                                    <span class="font-bold">94.7%</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>平均响应时间</span>
+                                    <span class="font-bold">8.2分钟</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span>资源利用率</span>
+                                    <span class="font-bold">86.3%</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="glass-card p-6">
+                            <h4 class="font-bold text-slate-800 mb-4 text-base">调度员在线状态</h4>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-green-500 mr-2"></div>
+                                        <span class="text-sm text-slate-700">张三</span>
+                                    </div>
+                                    <span class="text-xs text-slate-500">处理中(3)</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-green-500 mr-2"></div>
+                                        <span class="text-sm text-slate-700">李四</span>
+                                    </div>
+                                    <span class="text-xs text-slate-500">待命</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-green-500 mr-2"></div>
+                                        <span class="text-sm text-slate-700">王五</span>
+                                    </div>
+                                    <span class="text-xs text-slate-500">处理中(2)</span>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center">
+                                        <div class="w-2 h-2 rounded-full bg-amber-500 mr-2"></div>
+                                        <span class="text-sm text-slate-700">赵六</span>
+                                    </div>
+                                    <span class="text-xs text-slate-500">休息</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="lg:col-span-3 space-y-6">
+                        <div class="glass-card p-6">
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-3">
+                                <h4 class="font-bold text-slate-800 text-lg">事务调度看板</h4>
+                                <div class="flex space-x-2">
+                                    <button onclick="createNewTask()" class="px-4 py-2 bg-gradient-to-r from-emerald-500 to-green-600 text-white rounded-lg text-sm font-semibold hover:shadow-lg transition-all">
+                                        <i class="fas fa-plus mr-2"></i>新建任务
+                                    </button>
+                                    <button onclick="refreshTasks()" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-lg text-sm font-semibold hover:bg-slate-200 transition-colors">
+                                        <i class="fas fa-sync-alt mr-2"></i>刷新
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="overflow-x-auto">
+                                <table class="w-full">
+                                    <thead>
+                                        <tr class="text-left text-sm text-slate-500 border-b">
+                                            <th class="pb-3 px-2">任务ID</th>
+                                            <th class="pb-3 px-2">类型</th>
+                                            <th class="pb-3 px-2">描述</th>
+                                            <th class="pb-3 px-2">优先级</th>
+                                            <th class="pb-3 px-2">状态</th>
+                                            <th class="pb-3 px-2">创建时间</th>
+                                            <th class="pb-3 px-2">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="taskTableBody">
+                                        <!-- 任务数据将通过JS动态生成 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="glass-card p-6">
+                                <h4 class="font-bold text-slate-800 mb-4 text-base">调度效率分析</h4>
+                                <div id="dispatch-chart" class="h-64"></div>
+                            </div>
+                            
+                            <div class="glass-card p-6">
+                                <h4 class="font-bold text-slate-800 mb-4 text-base">待处理紧急事务</h4>
+                                <div class="space-y-3" id="urgentTasks">
+                                    <!-- 紧急任务将通过JS动态生成 -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // ==================== 综合指挥中心 ====================
+        // 村庄数据
+        const villageData = [
+            {
+                id: 1,
+                name: "王金庄",
+                x: 200,
+                y: 150,
+                score: 94,
+                status: "excellent",
+                details: {
+                    population: "3,200人",
+                    digitization: "92%",
+                    heritage: "15处",
+                    environment: "优秀",
+                    leader: "张三"
+                },
+                color: "#10b981"
+            },
+            {
+                id: 2,
+                name: "李家庄",
+                x: 400,
+                y: 100,
+                score: 86,
+                status: "good",
+                details: {
+                    population: "2,800人",
+                    digitization: "84%",
+                    heritage: "8处",
+                    environment: "良好",
+                    leader: "李四"
+                },
+                color: "#06b6d4"
+            },
+            {
+                id: 3,
+                name: "赵家沟",
+                x: 600,
+                y: 180,
+                score: 75,
+                status: "average",
+                details: {
+                    population: "1,900人",
+                    digitization: "71%",
+                    heritage: "5处",
+                    environment: "中等",
+                    leader: "王五"
+                },
+                color: "#f59e0b"
+            },
+            {
+                id: 4,
+                name: "刘家堡",
+                x: 300,
+                y: 280,
+                score: 65,
+                status: "poor",
+                details: {
+                    population: "2,100人",
+                    digitization: "58%",
+                    heritage: "3处",
+                    environment: "需改善",
+                    leader: "赵六"
+                },
+                color: "#ef4444"
+            },
+            {
+                id: 5,
+                name: "张家村",
+                x: 500,
+                y: 250,
+                score: 88,
+                status: "good",
+                details: {
+                    population: "3,500人",
+                    digitization: "86%",
+                    heritage: "12处",
+                    environment: "良好",
+                    leader: "孙七"
+                },
+                color: "#06b6d4"
+            },
+            {
+                id: 6,
+                name: "王家屯",
+                x: 150,
+                y: 220,
+                score: 91,
+                status: "excellent",
+                details: {
+                    population: "2,300人",
+                    digitization: "89%",
+                    heritage: "10处",
+                    environment: "优秀",
+                    leader: "周八"
+                },
+                color: "#10b981"
+            }
+        ];
+
+        // 初始化地图
+        function initMap() {
+            const mapContainer = document.getElementById('mapPoints');
+            const tooltip = document.getElementById('mapTooltip');
+            
+            villageData.forEach(village => {
+                // 创建点位
+                const point = document.createElement('div');
+                point.className = 'map-point';
+                point.style.left = `${village.x}px`;
+                point.style.top = `${village.y}px`;
+                point.style.background = getHealthGradient(village.status);
+                
+                // 添加图标
+                const icon = document.createElement('i');
+                icon.className = getStatusIcon(village.status);
+                icon.style.color = 'white';
+                point.appendChild(icon);
+                
+                // 添加标签
+                const label = document.createElement('div');
+                label.className = 'map-label';
+                label.style.left = '50%';
+                label.style.bottom = '100%';
+                label.style.transform = 'translateX(-50%)';
+                label.innerHTML = `
+                    <div class="village-name">${village.name}</div>
+                    <div class="village-score">
+                        健康指数: ${village.score}
+                        <span class="score-badge ${getStatusClass(village.status)}">${getStatusText(village.status)}</span>
+                    </div>
+                `;
+                point.appendChild(label);
+                
+                // 点击事件
+                point.addEventListener('click', (e) => {
+                    showVillageDetail(village);
+                    e.stopPropagation();
+                });
+                
+                // 悬停事件
+                point.addEventListener('mouseenter', (e) => {
+                    showTooltip(e, village);
+                });
+                
+                point.addEventListener('mousemove', (e) => {
+                    moveTooltip(e);
+                });
+                
+                point.addEventListener('mouseleave', () => {
+                    hideTooltip();
+                });
+                
+                mapContainer.appendChild(point);
+            });
+            
+            // 点击地图其他地方隐藏工具提示
+            document.getElementById('gis-map').addEventListener('click', hideTooltip);
+        }
+
+        // 获取健康梯度颜色
+        function getHealthGradient(status) {
+            switch(status) {
+                case 'excellent': return 'linear-gradient(135deg, #10b981, #059669)';
+                case 'good': return 'linear-gradient(135deg, #06b6d4, #0891b2)';
+                case 'average': return 'linear-gradient(135deg, #f59e0b, #d97706)';
+                case 'poor': return 'linear-gradient(135deg, #ef4444, #dc2626)';
+                default: return 'linear-gradient(135deg, #06b6d4, #0891b2)';
+            }
+        }
+
+        // 获取状态图标
+        function getStatusIcon(status) {
+            switch(status) {
+                case 'excellent': return 'fas fa-crown';
+                case 'good': return 'fas fa-star';
+                case 'average': return 'fas fa-check-circle';
+                case 'poor': return 'fas fa-exclamation-triangle';
+                default: return 'fas fa-home';
+            }
+        }
+
+        // 获取状态类名
+        function getStatusClass(status) {
+            return `health-${status}`;
+        }
+
+        // 获取状态文本
+        function getStatusText(status) {
+            switch(status) {
+                case 'excellent': return '优秀';
+                case 'good': return '良好';
+                case 'average': return '中等';
+                case 'poor': return '待提升';
+                default: return '未知';
+            }
+        }
+
+        // 显示工具提示
+        function showTooltip(e, village) {
+            const tooltip = document.getElementById('mapTooltip');
+            const title = document.getElementById('tooltipTitle');
+            const score = document.getElementById('tooltipScore');
+            const details = document.getElementById('tooltipDetails');
+            
+            title.textContent = village.name;
+            score.innerHTML = `
+                数字化健康指数: <strong style="color: ${village.color}">${village.score}</strong>
+                <span class="score-badge ${getStatusClass(village.status)}">${getStatusText(village.status)}</span>
+            `;
+            
+            details.innerHTML = `
+                <div style="margin-bottom: 4px;"><i class="fas fa-users mr-2"></i> 人口: ${village.details.population}</div>
+                <div style="margin-bottom: 4px;"><i class="fas fa-microchip mr-2"></i> 数字化率: ${village.details.digitization}</div>
+                <div style="margin-bottom: 4px;"><i class="fas fa-monument mr-2"></i> 文化遗产: ${village.details.heritage}</div>
+                <div style="margin-bottom: 4px;"><i class="fas fa-leaf mr-2"></i> 环境评级: ${village.details.environment}</div>
+                <div><i class="fas fa-user-tie mr-2"></i> 负责人: ${village.details.leader}</div>
+            `;
+            
+            tooltip.style.left = (e.pageX + 15) + 'px';
+            tooltip.style.top = (e.pageY - tooltip.offsetHeight - 10) + 'px';
+            tooltip.classList.add('show');
+        }
+
+        // 移动工具提示
+        function moveTooltip(e) {
+            const tooltip = document.getElementById('mapTooltip');
+            tooltip.style.left = (e.pageX + 15) + 'px';
+            tooltip.style.top = (e.pageY - tooltip.offsetHeight - 10) + 'px';
+        }
+
+        // 隐藏工具提示
+        function hideTooltip() {
+            document.getElementById('mapTooltip').classList.remove('show');
+        }
+
+        // 显示村庄详情
+        function showVillageDetail(village) {
+            alert(`查看 ${village.name} 的详细数字化健康报告\n\n` +
+                  `数字化健康指数: ${village.score} (${getStatusText(village.status)})\n` +
+                  `人口: ${village.details.population}\n` +
+                  `数字化覆盖率: ${village.details.digitization}\n` +
+                  `文化遗产数量: ${village.details.heritage}\n` +
+                  `环境评级: ${village.details.environment}\n` +
+                  `负责人: ${village.details.leader}`);
+        }
+
+        // 切换热力图模式
+        let heatmapMode = false;
+        function toggleHeatmap() {
+            heatmapMode = !heatmapMode;
+            const mapContainer = document.getElementById('gis-map');
+            const button = document.querySelector('button[onclick="toggleHeatmap()"]');
+            
+            if (heatmapMode) {
+                mapContainer.style.background = 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)';
+                button.innerHTML = '<i class="fas fa-map-marker-alt mr-1"></i>切换点位模式';
+                
+                // 添加热力图效果
+                const svg = document.querySelector('#mapCanvas');
+                const heatmap = document.createElement('div');
+                heatmap.id = 'heatmapOverlay';
+                heatmap.style.position = 'absolute';
+                heatmap.style.top = '0';
+                heatmap.style.left = '0';
+                heatmap.style.width = '100%';
+                heatmap.style.height = '100%';
+                heatmap.style.background = 'radial-gradient(circle at 30% 30%, rgba(245,158,11,0.7), transparent 70%), ' +
+                                        'radial-gradient(circle at 70% 60%, rgba(239,68,68,0.6), transparent 70%), ' +
+                                        'radial-gradient(circle at 40% 80%, rgba(245,158,11,0.5), transparent 70%)';
+                heatmap.style.pointerEvents = 'none';
+                mapContainer.appendChild(heatmap);
+            } else {
+                mapContainer.style.background = 'linear-gradient(135deg, #e0f2fe 0%, #bfdbfe 100%)';
+                button.innerHTML = '<i class="fas fa-fire mr-1"></i>切换热力图模式';
+                
+                // 移除热力图
+                const heatmap = document.getElementById('heatmapOverlay');
+                if (heatmap) heatmap.remove();
+            }
+        }
+
+        // 重置地图视图
+        function resetMapView() {
+            // 这里可以添加重置地图状态的逻辑
+            alert('地图视图已重置');
+        }
+
+        // 初始化趋势图表
+        function initTrendChart() {
+            const chart = echarts.init(document.getElementById('trend-chart'));
+            const option = {
+                color: ['#06b6d4', '#10b981', '#f59e0b'],
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['文化遗产数字化', '生态环境监测', '基础设施覆盖'],
+                    textStyle: {
+                        fontSize: 12
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '15%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月'],
+                    axisLine: {
+                        lineStyle: {
+                            color: '#cbd5e1'
+                        }
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLine: {
+                        lineStyle: {
+                            color: '#cbd5e1'
+                        }
+                    }
+                },
+                series: [
+                    {
+                        name: '文化遗产数字化',
+                        type: 'line',
+                        smooth: true,
+                        data: [65, 70, 75, 80, 82, 85, 88]
+                    },
+                    {
+                        name: '生态环境监测',
+                        type: 'line',
+                        smooth: true,
+                        data: [70, 75, 78, 82, 85, 88, 91]
+                    },
+                    {
+                        name: '基础设施覆盖',
+                        type: 'line',
+                        smooth: true,
+                        data: [60, 65, 70, 76, 80, 84, 87]
+                    }
+                ]
+            };
+            chart.setOption(option);
+            
+            // 响应式
+            window.addEventListener('resize', () => chart.resize());
+        }
+
+        // ==================== 文化遗产数字保护 ====================
+        const cultureData = [
+            {
+                id: 1,
+                name: "王金庄石砌民居群",
+                type: "building",
+                location: "邯郸涉县",
+                period: "明清时期",
+                status: "danger",
+                progress: 85,
+                image: "https://images.unsplash.com/photo-1590424753062-3251f4c80385?auto=format&fit=crop&w=600&q=80",
+                description: "王金庄石砌民居群是明清时期典型的北方山地民居建筑，采用当地石材建造，具有重要的历史、艺术和科学价值。现有保存较完好的民居约150处。",
+                modelProgress: 78,
+                statusText: "险情预警"
+            },
+            {
+                id: 2,
+                name: "武强年画制作技艺",
+                type: "skill",
+                location: "衡水武强县",
+                period: "清代传承",
+                status: "warning",
+                progress: 100,
+                image: "https://images.unsplash.com/photo-1596464716127-f2a82984de30?auto=format&fit=crop&w=600&q=80",
+                description: "武强年画是中国传统木版年画的重要流派，以其粗犷、夸张、朴实的艺术风格著称，是国家级非物质文化遗产。",
+                modelProgress: 95,
+                statusText: "关键期保护"
+            },
+            {
+                id: 3,
+                name: "磁州窑遗址",
+                type: "relic",
+                location: "邯郸峰峰矿区",
+                period: "宋金时期",
+                status: "good",
+                progress: 92,
+                image: "https://images.unsplash.com/photo-1579649109-b2e8ed8e5b63?auto=format&fit=crop&w=600&q=80",
+                description: "磁州窑是中国古代北方最大的民窑体系，创烧于北朝，繁荣于宋金，以其白地黑花的装饰技法闻名于世。",
+                modelProgress: 88,
+                statusText: "良好保护"
+            },
+            {
+                id: 4,
+                name: "蔚县剪纸技艺",
+                type: "skill",
+                location: "张家口蔚县",
+                period: "明代起源",
+                status: "excellent",
+                progress: 95,
+                image: "https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=600&q=80",
+                description: "蔚县剪纸是全国唯一以阴刻为主、阳刻为辅的点彩剪纸，以色彩艳丽、构图饱满、刀工精细著称。",
+                modelProgress: 90,
+                statusText: "数字化示范"
+            },
+            {
+                id: 5,
+                name: "正定隆兴寺",
+                type: "building",
+                location: "石家庄正定县",
+                period: "隋代创建",
+                status: "good",
+                progress: 88,
+                image: "https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=600&q=80",
+                description: "隆兴寺是中国现存时代较早、规模较大、保存较完整的佛教寺院之一，寺内有六处文物堪称全国之最。",
+                modelProgress: 85,
+                statusText: "良好保护"
+            },
+            {
+                id: 6,
+                name: "井陉拉花",
+                type: "skill",
+                location: "石家庄井陉县",
+                period: "清代传承",
+                status: "warning",
+                progress: 75,
+                image: "https://images.unsplash.com/photo-1547153760-18fc86324498?auto=format&fit=crop&w=600&q=80",
+                description: "井陉拉花是河北省独具特色的民间舞蹈，以其独特的舞姿、丰富的队形变化和深厚的文化内涵而著称。",
+                modelProgress: 65,
+                statusText: "传承急需"
+            }
+        ];
+
+        // 初始化文化遗产页面
+        function initCulturePage() {
+            const cultureGrid = document.getElementById('cultureGrid');
+            cultureGrid.innerHTML = '';
+            
+            cultureData.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'culture-card glass-card cursor-pointer overflow-hidden';
+                card.setAttribute('data-type', item.type);
+                card.onclick = () => showCultureDetail(item);
+                
+                card.innerHTML = `
+                    <div class="h-48 relative overflow-hidden">
+                        <img src="${item.image}" class="culture-img w-full h-full object-cover">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent"></div>
+                        <span class="absolute bottom-4 left-4 text-white font-bold text-lg">${item.name}</span>
+                        <div class="absolute top-4 right-4 px-3 py-1 ${getStatusColor(item.status)} text-white text-xs font-bold rounded-full flex items-center">
+                            <i class="fas ${getStatusIcon2(item.status)} mr-1"></i>${item.statusText}
+                        </div>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex justify-between text-xs text-slate-600 mb-4">
+                            <span><i class="fas fa-map-marker-alt mr-1 text-cyan-500"></i> ${item.location}</span>
+                            <span><i class="fas fa-calendar-alt mr-1 text-slate-400"></i> ${item.period}</span>
+                        </div>
+                        <div class="mb-2">
+                            <div class="flex justify-between text-xs text-slate-600 mb-2">
+                                <span>数字化测绘进度</span>
+                                <span class="font-bold">${item.progress}%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                <div class="progress-bar bg-gradient-to-r from-cyan-500 to-blue-500 h-2 rounded-full" style="width: ${item.progress}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                cultureGrid.appendChild(card);
+            });
+        }
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'danger': return 'bg-red-500';
+                case 'warning': return 'bg-amber-500';
+                case 'good': return 'bg-emerald-500';
+                case 'excellent': return 'bg-blue-500';
+                default: return 'bg-slate-500';
+            }
+        }
+
+        function getStatusIcon2(status) {
+            switch(status) {
+                case 'danger': return 'fa-exclamation-circle';
+                case 'warning': return 'fa-exclamation-triangle';
+                case 'good': return 'fa-check-circle';
+                case 'excellent': return 'fa-star';
+                default: return 'fa-info-circle';
+            }
+        }
+
+        function showCultureDetail(item) {
+            document.getElementById('detail-empty').classList.add('hidden');
+            document.getElementById('detail-content').classList.remove('hidden');
+            
+            document.getElementById('detail-title').textContent = item.name;
+            document.getElementById('detail-location').textContent = item.location;
+            document.getElementById('detail-img-src').src = item.image;
+            document.getElementById('detail-description').textContent = item.description;
+            
+            const statusElement = document.getElementById('detail-status');
+            statusElement.innerHTML = `
+                <span class="px-3 py-1 ${getStatusColor(item.status)} text-white text-xs font-bold rounded-full">
+                    <i class="fas ${getStatusIcon2(item.status)} mr-1"></i>${item.statusText}
+                </span>
+            `;
+            
+            document.getElementById('detail-model-progress').textContent = `${item.modelProgress}%`;
+            document.getElementById('detail-model-bar').style.width = `${item.modelProgress}%`;
+        }
+
+        function closeDetail() {
+            document.getElementById('detail-content').classList.add('hidden');
+            document.getElementById('detail-empty').classList.remove('hidden');
+        }
+
+        function filterCulture(type) {
+            const cards = document.querySelectorAll('.culture-card');
+            const buttons = document.querySelectorAll('#culture .glass-card button');
+            
+            // 更新按钮状态
+            buttons.forEach(btn => {
+                if (btn.textContent.includes(type === 'all' ? '全部项目' : 
+                                             type === 'building' ? '古建筑' :
+                                             type === 'skill' ? '非遗技艺' : '文物')) {
+                    btn.className = 'px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-full text-sm font-bold shadow-md hover:shadow-lg transition-all';
+                } else {
+                    btn.className = 'px-4 py-2 bg-white/70 text-slate-600 rounded-full text-sm font-semibold hover:bg-white transition-all';
+                }
+            });
+            
+            // 过滤卡片
+            cards.forEach(card => {
+                if (type === 'all' || card.getAttribute('data-type') === type) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function searchCulture() {
+            const searchTerm = document.getElementById('cultureSearch').value.toLowerCase();
+            const cards = document.querySelectorAll('.culture-card');
+            
+            cards.forEach(card => {
+                const title = card.querySelector('.text-lg').textContent.toLowerCase();
+                const location = card.querySelector('.fa-map-marker-alt').parentNode.textContent.toLowerCase();
+                
+                if (title.includes(searchTerm) || location.includes(searchTerm)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function view3DModel() {
+            alert('正在打开3D模型查看器...');
+        }
+
+        function viewHistory() {
+            alert('正在加载历史溯源数据...');
+        }
+
+        // ==================== 生态环境智慧管理 ====================
+        function initEcologyCharts() {
+            // 生态监测趋势图表
+            const ecologyChart = echarts.init(document.getElementById('ecology-chart'));
+            const ecologyOption = {
+                color: ['#06b6d4', '#10b981', '#f59e0b', '#ef4444'],
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['COD', '氨氮', 'PM2.5', '土壤pH值'],
+                    textStyle: {
+                        fontSize: 12
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '12%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '00:00'],
+                    axisLine: {
+                        lineStyle: {
+                            color: '#cbd5e1'
+                        }
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLine: {
+                        lineStyle: {
+                            color: '#cbd5e1'
+                        }
+                    }
+                },
+                series: [
+                    {
+                        name: 'COD',
+                        type: 'line',
+                        smooth: true,
+                        data: [15, 14, 13, 12.5, 12.8, 13.2, 14]
+                    },
+                    {
+                        name: '氨氮',
+                        type: 'line',
+                        smooth: true,
+                        data: [2.5, 2.3, 2.1, 2.1, 2.2, 2.3, 2.4]
+                    },
+                    {
+                        name: 'PM2.5',
+                        type: 'line',
+                        smooth: true,
+                        data: [45, 40, 35, 35, 38, 42, 45]
+                    },
+                    {
+                        name: '土壤pH值',
+                        type: 'line',
+                        smooth: true,
+                        data: [6.8, 6.8, 6.9, 6.9, 6.8, 6.8, 6.8]
+                    }
+                ]
+            };
+            ecologyChart.setOption(ecologyOption);
+            
+            // AQI分布图表
+            const aqiChart = echarts.init(document.getElementById('aqi-chart'));
+            const aqiOption = {
+                color: ['#10b981', '#06b6d4', '#f59e0b', '#ef4444'],
+                tooltip: {
+                    trigger: 'item',
+                    formatter: '{a} <br/>{b} : {c} ({d}%)'
+                },
+                series: [
+                    {
+                        name: 'AQI分布',
+                        type: 'pie',
+                        radius: '70%',
+                        center: ['50%', '50%'],
+                        data: [
+                            {value: 65, name: '优'},
+                            {value: 20, name: '良'},
+                            {value: 10, name: '轻度污染'},
+                            {value: 5, name: '中度污染'}
+                        ],
+                        emphasis: {
+                            itemStyle: {
+                                shadowBlur: 10,
+                                shadowOffsetX: 0,
+                                shadowColor: 'rgba(0, 0, 0, 0.5)'
+                            }
+                        }
+                    }
+                ]
+            };
+            aqiChart.setOption(aqiOption);
+            
+            window.addEventListener('resize', () => {
+                ecologyChart.resize();
+                aqiChart.resize();
+            });
+        }
+
+        function refreshEcologyChart() {
+            // 模拟刷新数据
+            document.getElementById('val-cod').textContent = (Math.random() * 5 + 10).toFixed(1) + ' mg/L';
+            document.getElementById('val-nh3').textContent = (Math.random() * 1 + 1.5).toFixed(1) + ' mg/L';
+            document.getElementById('val-pm').textContent = Math.floor(Math.random() * 20 + 25) + ' μg/m³';
+            
+            alert('环境监测数据已刷新！');
+        }
+
+        // ==================== 事务智能调度中心 ====================
+        const taskData = [
+            { id: 'T202307001', type: '维修', description: '王金庄石屋墙体裂缝修复', priority: 'high', status: '进行中', time: '07-15 09:30' },
+            { id: 'T202307002', type: '监测', description: '李家庄水质检测设备校准', priority: 'medium', status: '待处理', time: '07-15 10:15' },
+            { id: 'T202307003', type: '巡查', description: '古树名木日常巡查保护', priority: 'low', status: '已完成', time: '07-14 14:20' },
+            { id: 'T202307004', type: '数字化', description: '武强年画三维建模数据采集', priority: 'high', status: '进行中', time: '07-14 16:45' },
+            { id: 'T202307005', type: '环境', description: '垃圾处理站设备维护', priority: 'medium', status: '待处理', time: '07-14 09:10' },
+            { id: 'T202307006', type: '应急', description: '暴雨后河道巡查', priority: 'high', status: '已完成', time: '07-13 08:30' },
+            { id: 'T202307007', type: '文化', description: '非遗传承人培训活动', priority: 'low', status: '进行中', time: '07-12 13:45' }
+        ];
+
+        const urgentTasks = [
+            { id: '紧急001', description: '山体滑坡风险区域巡查', priority: 'high', time: '2小时内处理' },
+            { id: '紧急002', description: '文化遗产监测设备故障', priority: 'high', time: '4小时内修复' },
+            { id: '紧急003', description: '游客超载预警处置', priority: 'medium', time: '今日完成' }
+        ];
+
+        function initDispatchPage() {
+            // 初始化任务表格
+            const taskTableBody = document.getElementById('taskTableBody');
+            taskTableBody.innerHTML = '';
+            
+            taskData.forEach(task => {
+                const row = document.createElement('tr');
+                row.className = 'task-item task-priority-' + task.priority;
+                
+                row.innerHTML = `
+                    <td class="py-3 px-2 text-sm">${task.id}</td>
+                    <td class="py-3 px-2 text-sm">${task.type}</td>
+                    <td class="py-3 px-2 text-sm font-medium">${task.description}</td>
+                    <td class="py-3 px-2 text-sm">
+                        <span class="px-2 py-1 rounded-full text-xs ${
+                            task.priority === 'high' ? 'bg-red-100 text-red-800' :
+                            task.priority === 'medium' ? 'bg-amber-100 text-amber-800' :
+                            'bg-green-100 text-green-800'
+                        }">
+                            ${task.priority === 'high' ? '高' : task.priority === 'medium' ? '中' : '低'}
+                        </span>
+                    </td>
+                    <td class="py-3 px-2 text-sm">
+                        <span class="px-2 py-1 rounded-full text-xs ${
+                            task.status === '进行中' ? 'bg-blue-100 text-blue-800' :
+                            task.status === '待处理' ? 'bg-amber-100 text-amber-800' :
+                            'bg-green-100 text-green-800'
+                        }">
+                            ${task.status}
+                        </span>
+                    </td>
+                    <td class="py-3 px-2 text-sm text-slate-500">${task.time}</td>
+                    <td class="py-3 px-2 text-sm">
+                        <button onclick="viewTaskDetail('${task.id}')" class="text-cyan-600 hover:text-cyan-700 mr-3">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        <button onclick="assignTask('${task.id}')" class="text-emerald-600 hover:text-emerald-700">
+                            <i class="fas fa-user-check"></i>
+                        </button>
+                    </td>
+                `;
+                
+                taskTableBody.appendChild(row);
+            });
+            
+            // 初始化紧急任务
+            const urgentTasksContainer = document.getElementById('urgentTasks');
+            urgentTasksContainer.innerHTML = '';
+            
+            urgentTasks.forEach(task => {
+                const taskItem = document.createElement('div');
+                taskItem.className = 'glass-card p-4';
+                
+                taskItem.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="font-medium text-slate-800">${task.description}</div>
+                            <div class="text-xs text-slate-500 mt-1">任务ID: ${task.id}</div>
+                        </div>
+                        <span class="px-2 py-1 rounded-full text-xs ${
+                            task.priority === 'high' ? 'bg-red-100 text-red-800' :
+                            'bg-amber-100 text-amber-800'
+                        }">
+                            ${task.priority === 'high' ? '紧急' : '重要'}
+                        </span>
+                    </div>
+                    <div class="flex justify-between items-center mt-3">
+                        <span class="text-xs text-slate-500">${task.time}</span>
+                        <button onclick="handleUrgentTask('${task.id}')" class="px-3 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600 transition-colors">
+                            立即处理
+                        </button>
+                    </div>
+                `;
+                
+                urgentTasksContainer.appendChild(taskItem);
+            });
+            
+            // 初始化调度效率图表
+            const dispatchChart = echarts.init(document.getElementById('dispatch-chart'));
+            const dispatchOption = {
+                color: ['#06b6d4', '#10b981', '#f59e0b'],
+                tooltip: {
+                    trigger: 'axis'
+                },
+                legend: {
+                    data: ['响应时间(分钟)', '完成率(%)', '用户满意度'],
+                    textStyle: {
+                        fontSize: 11
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '3%',
+                    top: '15%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                    axisLine: {
+                        lineStyle: {
+                            color: '#cbd5e1'
+                        }
+                    }
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '时间/分钟',
+                        axisLine: {
+                            lineStyle: {
+                                color: '#cbd5e1'
+                            }
+                        }
+                    },
+                    {
+                        type: 'value',
+                        name: '百分比',
+                        axisLine: {
+                            lineStyle: {
+                                color: '#cbd5e1'
+                            }
+                        }
+                    }
+                ],
+                series: [
+                    {
+                        name: '响应时间(分钟)',
+                        type: 'line',
+                        yAxisIndex: 0,
+                        data: [15, 12, 10, 8, 7, 9, 11]
+                    },
+                    {
+                        name: '完成率(%)',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [85, 88, 92, 94, 96, 90, 88]
+                    },
+                    {
+                        name: '用户满意度',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [80, 82, 85, 88, 90, 87, 85]
+                    }
+                ]
+            };
+            dispatchChart.setOption(dispatchOption);
+            
+            window.addEventListener('resize', () => dispatchChart.resize());
+        }
+
+        function createNewTask() {
+            alert('打开新建任务对话框...');
+        }
+
+        function refreshTasks() {
+            alert('正在刷新任务数据...');
+        }
+
+        function viewTaskDetail(taskId) {
+            alert(`查看任务 ${taskId} 的详细信息`);
+        }
+
+        function assignTask(taskId) {
+            alert(`分配任务 ${taskId} 给调度员`);
+        }
+
+        function handleUrgentTask(taskId) {
+            alert(`立即处理紧急任务 ${taskId}`);
+        }
+
+        // ==================== 通用功能 ====================
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (window.innerWidth <= 768) {
+                sidebar.classList.toggle('mobile-open');
+                document.getElementById('mobileOverlay').classList.toggle('active');
+            } else {
+                sidebar.classList.toggle('collapsed');
+            }
+        }
+
+        function closeMobileSidebar() {
+            document.getElementById('sidebar').classList.remove('mobile-open');
+            document.getElementById('mobileOverlay').classList.remove('active');
+        }
+
+        function switchNav(sectionId, element) {
+            // 切换页面
+            document.querySelectorAll('section').forEach(section => {
+                section.classList.remove('active');
+            });
+            document.getElementById(sectionId).classList.add('active');
+            
+            // 更新导航状态
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                item.classList.remove('bg-gradient-to-r', 'from-cyan-600', 'to-blue-600', 'text-white', 'shadow-lg');
+                item.classList.add('text-slate-300');
+            });
+            
+            element.classList.add('active');
+            element.classList.add('bg-gradient-to-r', 'from-cyan-600', 'to-blue-600', 'text-white', 'shadow-lg');
+            element.classList.remove('text-slate-300');
+            
+            // 更新标题
+            const titles = {
+                dashboard: '综合指挥中心',
+                culture: '文化遗产数字保护',
+                ecology: '生态环境智慧管理',
+                dispatch: '事务智能调度中心'
+            };
+            document.getElementById('header-title').textContent = titles[sectionId];
+            
+            // 初始化对应页面的内容
+            if (sectionId === 'dashboard') {
+                setTimeout(() => {
+                    initTrendChart();
+                }, 100);
+            } else if (sectionId === 'culture') {
+                setTimeout(() => {
+                    initCulturePage();
+                }, 100);
+            } else if (sectionId === 'ecology') {
+                setTimeout(() => {
+                    initEcologyCharts();
+                }, 100);
+            } else if (sectionId === 'dispatch') {
+                setTimeout(() => {
+                    initDispatchPage();
+                }, 100);
+            }
+            
+            // 如果是移动端，关闭侧边栏
+            if (window.innerWidth <= 768) {
+                closeMobileSidebar();
+            }
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            initTrendChart();
+            
+            // 模拟实时数据更新
+            setInterval(() => {
+                // 随机更新一些数值
+                const cards = document.querySelectorAll('.stat-card');
+                cards.forEach(card => {
+                    const valueElement = card.querySelector('.text-4xl');
+                    if (valueElement && Math.random() > 0.7) {
+                        const currentValue = parseFloat(valueElement.textContent);
+                        const change = (Math.random() * 0.5 - 0.25);
+                        const newValue = Math.max(0, Math.min(100, currentValue + change));
+                        valueElement.textContent = newValue.toFixed(1);
+                    }
+                });
+            }, 10000);
+        });
+    </script>
+</body>
+</html>
